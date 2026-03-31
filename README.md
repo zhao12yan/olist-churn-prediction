@@ -1,140 +1,82 @@
-# Olist E-Ticaret Verisi ile Müşteri Kaybı (Churn) Tahmini ve Tavsiye Sistemi
+# Olist E-Ticaret Verisi ile Musteri Kaybi Tahmini ve Tavsiye Sistemi
 
-Bu proje, **Olist Brezilya E-Ticaret veri seti** kullanılarak müşterilerin platformu terk etme olasılığını tahmin etmeyi ve yüksek riskli müşteriler için kişiselleştirilmiş ürün önerileri sunmayı amaçlamaktadır.
+Bu proje, Olist Brezilya e-ticaret veri seti ile musterilerin churn olasiligini tahmin etmeyi ve yuksek riskli musteriler icin urun onerileri uretmeyi hedefler.
 
-Proje iki temel bileşenden oluşmaktadır:
+## Bilesenler
 
-- **Churn Prediction (Müşteri Kaybı Tahmini)**
-- **Recommendation System (Tavsiye Sistemi)**
+- `churn_reco_olist.ipynb`: Orijinal notebook calismasi
+- `olist_churn/`: Notebook mantiginin moduler Python surumu
+- `run_pipeline.py`: Uctan uca pipeline giris noktasi
+- `Data/`: Girdi veri dosyalari
+- `outputs/`: Uretilen cikti dosyalari
 
-Amaç, müşteri davranışlarını analiz ederek hem kayıp riski taşıyan müşterileri belirlemek hem de bu müşterilere uygun ürün önerileri sunarak elde tutma stratejilerine katkı sağlamaktır.
+## Moduler yapi
 
----
+`olist_churn` paketi su sorumluluklara ayrildi:
 
-## Proje Özeti
+- `config.py`: Pipeline ayarlari
+- `data.py`: Veri yukleme, tablo birlestirme ve gozlem penceresi hazirlama
+- `features.py`: Musteri feature engineering ve churn etiketi
+- `modeling.py`: Split, model egitimi, model secimi ve feature importance
+- `recommendation.py`: Yuksek riskli musteriler icin kategori bazli urun onerileri
 
-E-ticaret sektöründe yeni müşteri kazanmak, mevcut müşteriyi elde tutmaktan çoğu zaman daha maliyetlidir. Bu nedenle müşteri kaybını önceden tahmin etmek ve doğru aksiyonlar almak büyük önem taşır.
+Bu yapi notebook'taki tek parca akis yerine daha okunabilir, tekrar kullanilabilir ve test edilebilir bir temel saglar.
 
-Bu projede:
+## Guncel modelleme yaklasimi
 
-- geçmiş sipariş verileri kullanılarak müşteri bazlı özellikler üretilmiştir,
-- zaman tabanlı bir churn tanımı oluşturulmuştur,
-- makine öğrenmesi modelleri ile churn tahmini yapılmıştır,
-- yüksek riskli müşteriler için satın alma geçmişine dayalı ürün önerileri geliştirilmiştir.
+Pipeline artik tek bir rastgele split yerine zaman bazli snapshot'lar kullanir:
 
----
+- Birden fazla cutoff tarihi uretilir
+- En eski snapshot'lar train, sonraki snapshot validation, en yeni snapshot test olarak kullanilir
+- Sadece yeterince olgun ve yakin gecmiste aktif musteriler modele dahil edilir
+- Threshold secimi validation verisinde minimum precision kosulu ile yapilir
 
-## Kullanılan Veri Seti
+Bu, "herkesi churn" diye etiketlemeye kayan onceki yaklasima gore daha savunulabilir bir degerlendirme zemini saglar.
 
-Projede **Olist E-Commerce Public Dataset** kullanılmıştır.
-
-Kullanılan ana dosyalar:
-
-- `olist_customers_dataset.csv`
-- `olist_orders_dataset.csv`
-- `olist_order_items_dataset.csv`
-- `olist_order_payments_dataset.csv`
-- `olist_order_reviews_dataset.csv`
-- `olist_products_dataset.csv`
-- `product_category_name_translation.csv`
-
-Bu veri seti; müşteri, sipariş, ödeme, ürün, kategori ve yorum bilgilerini içermektedir.
-
----
-
-## Problem Tanımı
-
-### 1. Müşteri Kaybı (Churn) Tahmini
-
-Veri setinde hazır bir `churn` etiketi bulunmadığı için churn değişkeni proje kapsamında tanımlanmıştır.
-
-Kullanılan yaklaşım:
-
-- Belirli bir **cutoff date** tarihine kadar müşterinin geçmiş davranışlarından feature üretilmiştir.
-- Bu tarihten sonraki **90 gün içinde** tekrar teslim edilmiş (`delivered`) sipariş vermeyen müşteriler **churn = 1** olarak etiketlenmiştir.
-- Sipariş veren müşteriler ise **churn = 0** olarak kabul edilmiştir.
-
-Bu yaklaşım sayesinde zaman bazlı ve veri sızıntısını azaltan bir churn modeli kurulmuştur.
-
-### 2. Tavsiye Sistemi
-
-Yüksek churn riski taşıyan müşteriler için basit ama işlevsel bir öneri sistemi geliştirilmiştir.
-
-Öneri mantığı:
-
-- Müşterinin geçmişte en sık alışveriş yaptığı kategoriler bulunur.
-- Bu kategorilerde en popüler ürünler seçilir.
-- Müşterinin daha önce satın aldığı ürünler yeniden önerilmez.
-
----
-
-## Proje Akışı
-
-### 1. Veri Hazırlama
-- CSV dosyaları okundu
-- Tarih sütunları `datetime` formatına dönüştürüldü
-- İlgili tablolar birleştirildi
-
-### 2. Özellik Mühendisliği (Feature Engineering)
-Müşteri bazlı çeşitli özellikler üretildi. Bunlardan bazıları:
-
-- son alışverişten bu yana geçen gün sayısı (`recency`)
-- toplam sipariş sayısı
-- toplam harcama tutarı
-- ortalama sipariş tutarı
-- toplam ürün sayısı
-- ortalama yorum puanı
-- ortalama teslimat süresi
-- geç teslim oranı
-- farklı ürün sayısı
-- farklı kategori sayısı
-- iptal oranı
-
-### 3. Churn Label Oluşturma
-- gözlem dönemi
-- gelecek 90 günlük tahmin dönemi
-
-mantığıyla churn etiketi oluşturuldu.
-
-### 4. Modelleme
-Aşağıdaki sınıflandırma modelleri denendi:
-
-- Logistic Regression
-- Random Forest
-- HistGradientBoostingClassifier
-
-### 5. Model Değerlendirme
-Modeller aşağıdaki metriklerle değerlendirildi:
-
-- ROC-AUC
-- PR-AUC
-- F1 Score
-- Confusion Matrix
-- Classification Report
-
-### 6. Tavsiye Sistemi
-Yüksek riskli müşteriler için kategori bazlı popüler ürün önerileri üretildi.
-
----
-
-## Klasör Yapısı
+## Kurulum
 
 ```bash
-.
-├── Data/
-│   ├── olist_customers_dataset.csv
-│   ├── olist_orders_dataset.csv
-│   ├── olist_order_items_dataset.csv
-│   ├── olist_order_payments_dataset.csv
-│   ├── olist_order_reviews_dataset.csv
-│   ├── olist_products_dataset.csv
-│   └── product_category_name_translation.csv
-│
-├── outputs/
-│   ├── customer_churn_scores.csv
-│   ├── feature_importance.csv
-│   ├── validation_model_results.csv
-│   └── high_risk_customer_recommendations.csv
-│
-├── churn_reco_olist.ipynb
-└── README.md
+pip install -r Requirements.txt
+```
+
+## Calistirma
+
+```bash
+python run_pipeline.py
+```
+
+Bu komut:
+
+- Veriyi yukler ve birlestirir
+- Zaman bazli snapshot veri seti olusturur
+- Churn modelini egitir ve validation/test degerlendirmesi yapar
+- Tum test snapshot musterileri icin churn skoru uretir
+- En riskli musteriler icin urun onerileri kaydeder
+
+Uretilen ciktilar:
+
+- `outputs/customer_churn_scores.csv`
+- `outputs/feature_importance.csv`
+- `outputs/validation_model_results.csv`
+- `outputs/high_risk_customer_recommendations.csv`
+
+## Son test sonucu
+
+31 Mart 2026 tarihli son yerel calistirma `python run_pipeline.py` komutu ile basariyla tamamlandi.
+
+Ozet:
+
+- Secilen model: `logistic_regression`
+- Train snapshot sayisi: `2`
+- Validation snapshot tarihi: `2018-04-20`
+- Test snapshot tarihi: `2018-07-19`
+- Validation ROC-AUC: `0.7158`
+- Test ROC-AUC: `0.6868`
+- Test PR-AUC: `0.9946`
+- Test confusion matrix: `[[1, 14], [1, 1218]]`
+
+## Notlar
+
+- Gerekli paketler kurulduktan sonra pipeline bu repo halinde calisir durumdadir.
+- `outputs/` altindaki dosyalar yeni pipeline kosusuyla guncellendi.
+- Veri seti hala ciddi sekilde dengesizdir; model artik calisiyor olsa da is kalitesi icin churn taniminin ve karar esiginin daha ileri duzeyde iyilestirilmesi hala faydali olur.
