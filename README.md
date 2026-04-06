@@ -113,6 +113,20 @@ En önemli feature'lar: `avg_delivery_days`, `recency_days`, `unique_categories`
 pip install -r Requirements.txt
 ```
 
+## Streamlit Dashboard
+
+Pipeline çıktıları hazırsa dashboard'u şu komutla açabilirsiniz:
+
+```bash
+streamlit run app.py
+```
+
+Eğer `outputs/` altındaki CSV dosyaları yoksa önce pipeline'i çalıştırın:
+
+```bash
+python run_pipeline.py
+```
+
 ## Çalıştırma
 
 ```bash
